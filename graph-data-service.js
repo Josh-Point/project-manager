@@ -63,6 +63,8 @@
   class DirectGraphDataService {
     constructor() {
       this.msal = null;
+      this.initPromise = null;
+      this.initialized = false;
       this.account = null;
       this.siteId = '';
       this.listCatalog = null;
@@ -74,8 +76,30 @@
     }
 
     async init() {
-      if (!window.msal?.PublicClientApplication) throw new Error('Microsoft sign-in library did not load. Check the internet connection and Content Security Policy.');
-      this.msal = new window.msal.PublicClientApplication({
+      if (this.initialized && this.msal) return this.account;
+      if (this.initPromise) return this.initPromise;
+
+      this.initPromise = this.initializeMsal();
+      try {
+        return await this.initPromise;
+      } catch (error) {
+        this.msal = null;
+        this.account = null;
+        this.initialized = false;
+        this.initPromise = null;
+        throw error;
+      }
+    }
+
+    async initializeMsal() {
+      if (!window.msal?.PublicClientApplication) {
+        throw new Error('Microsoft sign-in library did not load. Check the internet connection, content blockers, and Content Security Policy, then reload the page.');
+      }
+      for (const key of ['clientId', 'tenantId', 'redirectUri', 'siteHost', 'sitePath']) {
+        if (!config[key]) throw new Error(`Project Manager configuration is missing '${key}'. Replace config.js with the supplied file.`);
+      }
+
+      const instance = new window.msal.PublicClientApplication({
         auth: {
           clientId: config.clientId,
           authority: `https://login.microsoftonline.com/${config.tenantId}`,
@@ -86,63 +110,51 @@
         cache: { cacheLocation: 'sessionStorage', storeAuthStateInCookie: false },
         system: { allowNativeBroker: false }
       });
-      if (typeof this.msal.initialize === 'function') await this.msal.initialize();
-      const redirect = await this.msal.handleRedirectPromise();
-      const accounts = this.msal.getAllAccounts();
-      this.account = redirect?.account || accounts[0] || null;
-      if (this.account) this.msal.setActiveAccount(this.account);
+
+      this.msal = instance;
+      if (typeof instance.initialize === 'function') await instance.initialize();
+      const redirect = await instance.handleRedirectPromise();
+      const accounts = instance.getAllAccounts();
+      this.account = redirect?.account || instance.getActiveAccount?.() || accounts[0] || null;
+      if (this.account) instance.setActiveAccount(this.account);
+      this.initialized = true;
       return this.account;
     }
 
     isSignedIn() { return Boolean(this.account); }
     getAccount() { return this.account; }
 
-async signIn() {
-  if (!this.msal) {
-    await this.init();
-  }
+    async signIn() {
+      await this.init();
+      if (!this.msal || !this.initialized) throw new Error('Microsoft sign-in is not ready. Reload the page and try again.');
 
-  if (!this.msal) {
-    throw new Error('Microsoft sign-in could not be initialised. Please refresh the page and try again.');
-  }
-
-  const request = {
-    scopes: config.scopes,
-    redirectUri: config.redirectUri,
-    prompt: 'select_account'
-  };
-
-  try {
-    const response = await this.msal.loginPopup(request);
-
-    if (!response || !response.account) {
-      throw new Error('Microsoft sign-in completed but no account was returned.');
+      const request = { scopes: config.scopes, redirectUri: config.redirectUri, prompt: 'select_account' };
+      try {
+        const response = await this.msal.loginPopup(request);
+        if (!response?.account) throw new Error('Microsoft sign-in completed but no account was returned.');
+        this.account = response.account;
+        this.msal.setActiveAccount(this.account);
+        return this.account;
+      } catch (error) {
+        const code = String(error?.errorCode || '').toLowerCase();
+        const message = String(error?.message || '').toLowerCase();
+        const popupUnavailable = /popup_window_error|empty_window_error|block_nested_popups/.test(code) || /popup (?:was )?blocked|window\.open/.test(message);
+        if (popupUnavailable) {
+          await this.msal.loginRedirect(request);
+          return null;
+        }
+        throw error;
+      }
     }
-
-    this.account = response.account;
-    this.msal.setActiveAccount(this.account);
-    return this.account;
-
-  } catch (error) {
-    console.error('Microsoft sign-in error:', error);
-
-    const message = String(error?.errorCode || error?.message || '');
-
-    if (/popup|window|blocked/i.test(message)) {
-      await this.msal.loginRedirect(request);
-      return null;
-    }
-
-    throw error;
-  }
-}
 
     async signOut() {
+      await this.init();
       if (!this.account) return;
       await this.msal.logoutRedirect({ account: this.account, postLogoutRedirectUri: config.redirectUri });
     }
 
     async accessToken() {
+      await this.init();
       if (!this.account) throw new GraphError('Sign in with your PoINT Microsoft 365 account.', 401);
       const request = { account: this.account, scopes: config.scopes };
       try {

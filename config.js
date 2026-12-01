@@ -1,4 +1,5 @@
 window.POINT_PM_CONFIG = Object.freeze({
+  buildVersion: '16.1.0-msal-fix',
   clientId: '4ebc822e-9e02-4461-bae7-0813f8df351a',
   tenantId: 'bf0ec7b5-80c4-415b-a331-b199d58e5e2d',
   redirectUri: 'https://josh-point.github.io/project-manager/',

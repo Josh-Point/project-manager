@@ -78,8 +78,8 @@
   </div>
   <div id="modalRoot"></div><div class="toast-wrap" id="toasts"></div>
 <script src="https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js"></script>
-<script src="config.js"></script>
-<script src="graph-data-service.js"></script>
+<script src="config.js?v=16.1.0-msal-fix"></script>
+<script src="graph-data-service.js?v=16.1.0-msal-fix"></script>
 <script>
 (() => {
   'use strict';
@@ -318,12 +318,13 @@
   document.getElementById('importBackup').onclick=()=>toast('Import is disabled for the live SharePoint version','warn');
   document.getElementById('importFile').onchange=()=>{};
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+  let signInBusy=false;
   function signedOutScreen(message='Sign in with your PoINT Microsoft 365 account to load the live SharePoint programme.'){document.getElementById('app').innerHTML=`<div class="card" style="max-width:640px;margin:48px auto"><div class="card-body" style="padding:42px"><div class="eyebrow">Microsoft 365</div><h1 style="margin:0 0 10px">Sign in to Project Manager</h1><p class="subtle" style="font-size:14px;line-height:1.6;margin-bottom:22px">${esc(message)}</p><button class="btn primary" id="beginSignIn">Sign in with Microsoft</button></div></div>`;document.getElementById('beginSignIn').onclick=beginSignIn}
   function initials(name=''){return name.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join('').toUpperCase()||'··'}
   function updateAuthUi(){const account=window.PoINTGraphApi.getAccount(),button=document.getElementById('authButton'),avatar=document.getElementById('userAvatar'),label=document.getElementById('connectionLabel'),dot=document.getElementById('connectionDot');if(account){button.textContent='Sign out';button.title=account.username||'';avatar.textContent=initials(account.name||account.username);avatar.title=account.name||account.username||'Signed in';label.textContent='SharePoint connected · live data';dot.style.background='#6ee7a8'}else{button.textContent='Sign in with Microsoft';button.title='';avatar.textContent='··';avatar.title='Not signed in';label.textContent='Microsoft sign-in required';dot.style.background='#ffbc64'}}
-  async function beginSignIn(){try{await window.PoINTGraphApi.signIn();updateAuthUi();document.getElementById('app').innerHTML='<div class="empty"><strong>Connecting to SharePoint…</strong>Loading live projects and templates.</div>';await refreshFromApi()}catch(error){signedOutScreen(error.message||'Microsoft sign-in did not complete.')}}
-  document.getElementById('authButton').onclick=async()=>{if(window.PoINTGraphApi.isSignedIn())await window.PoINTGraphApi.signOut();else await beginSignIn()};
-  async function startApp(){document.getElementById('app').innerHTML='<div class="empty"><strong>Starting Project Manager…</strong>Preparing Microsoft sign-in.</div>';try{await window.PoINTGraphApi.init();updateAuthUi();if(!window.PoINTGraphApi.isSignedIn()){signedOutScreen();return}document.getElementById('app').innerHTML='<div class="empty"><strong>Connecting to SharePoint…</strong>Loading live projects and templates.</div>';await refreshFromApi()}catch(error){updateAuthUi();const message=error?.message||'Could not connect to Microsoft 365.';document.getElementById('app').innerHTML=`<div class="empty"><strong>Could not connect</strong>${esc(message)}<div style="margin-top:18px"><button class="btn primary" id="retryConnection">Try again</button></div></div>`;document.getElementById('retryConnection').onclick=startApp}}
+  async function beginSignIn(){if(signInBusy)return;signInBusy=true;const buttons=[document.getElementById('beginSignIn'),document.getElementById('authButton')].filter(Boolean);buttons.forEach(button=>{button.disabled=true;button.textContent='Signing in…'});try{const account=await window.PoINTGraphApi.signIn();if(!account)return;updateAuthUi();document.getElementById('app').innerHTML='<div class="empty"><strong>Connecting to SharePoint…</strong>Loading live projects and templates.</div>';await refreshFromApi()}catch(error){console.error('Project Manager sign-in failed',error);signedOutScreen(error?.message||'Microsoft sign-in did not complete.')}finally{signInBusy=false;const authButton=document.getElementById('authButton');if(authButton){authButton.disabled=false;updateAuthUi()}}}
+  document.getElementById('authButton').onclick=async()=>{if(signInBusy)return;if(window.PoINTGraphApi.isSignedIn())await window.PoINTGraphApi.signOut();else await beginSignIn()};
+  async function startApp(){const authButton=document.getElementById('authButton');authButton.disabled=true;document.getElementById('app').innerHTML='<div class="empty"><strong>Starting Project Manager…</strong>Preparing Microsoft sign-in.</div>';try{await window.PoINTGraphApi.init();updateAuthUi();if(!window.PoINTGraphApi.isSignedIn()){signedOutScreen();return}document.getElementById('app').innerHTML='<div class="empty"><strong>Connecting to SharePoint…</strong>Loading live projects and templates.</div>';await refreshFromApi()}catch(error){console.error('Project Manager startup failed',error);updateAuthUi();const message=error?.message||'Could not connect to Microsoft 365.';document.getElementById('app').innerHTML=`<div class="empty"><strong>Could not connect</strong>${esc(message)}<div style="margin-top:18px"><button class="btn primary" id="retryConnection">Try again</button></div></div>`;document.getElementById('retryConnection').onclick=startApp}finally{authButton.disabled=false}}
   startApp();
 })();
 </script>

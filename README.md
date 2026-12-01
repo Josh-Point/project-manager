@@ -1,155 +1,118 @@
-# PoINT Project Manager — GitHub Pages + Microsoft Graph
+# PoINT Project Manager — complete replacement package
 
-This is the deployable standalone Prototype 16 interface. The screen layout and workflow are retained; the browser `localStorage` data layer has been replaced with:
+Build: `16.1.0-msal-fix`  
+Production URL: `https://josh-point.github.io/project-manager/`
 
-`Microsoft sign-in (MSAL) → delegated Microsoft Graph → existing SharePoint PM lists`
+This folder is a complete replacement for the deployed standalone Prototype 16 application. Do not copy code snippets or manually merge JavaScript. Replace the repository-root copies of the supplied files with these files.
 
 ## Included files
 
-- `index.html` — Prototype 16 interface and workflow.
-- `config.js` — Entra and SharePoint settings.
-- `graph-data-service.js` — direct Microsoft Graph read/write adapter.
-- `SHAREPOINT_DATA_MODEL-16.md` — agreed data model reference.
-- `.nojekyll` — prevents GitHub Pages/Jekyll processing.
+- `index.html` — the Prototype 16 interface and workflow, with guarded authentication startup.
+- `graph-data-service.js` — MSAL, Microsoft Graph and SharePoint data service.
+- `config.js` — fixed production application, tenant, redirect, permission and site settings.
+- `.nojekyll` — keeps GitHub Pages in static-file mode.
+- `README.md` — deployment and test steps.
+- `SHA256SUMS.txt` — checksums for package verification.
 
-No build step, Node.js server, Azure subscription, Azure Function, or client secret is required.
+No client secret is used or required.
 
 ## Fixed production configuration
 
-- Site: `https://pointretail.sharepoint.com/sites/projects`
-- GitHub Pages URL / SPA redirect: `https://josh-point.github.io/project-manager/`
 - Client ID: `4ebc822e-9e02-4461-bae7-0813f8df351a`
 - Tenant ID: `bf0ec7b5-80c4-415b-a331-b199d58e5e2d`
-- Delegated Microsoft Graph permissions: `User.Read`, `Sites.ReadWrite.All`
+- SPA redirect URI: `https://josh-point.github.io/project-manager/`
+- Microsoft Graph delegated permissions: `User.Read`, `Sites.ReadWrite.All`
+- SharePoint site: `https://pointretail.sharepoint.com/sites/projects`
 
-The identifiers are public SPA configuration, not secrets. Do not create or place a client secret in these files.
+## What this replacement fixes
 
-## Deploy with the GitHub website
+The earlier build could expose the sign-in button after an incomplete authentication startup. Its popup fallback could then hide the original error behind:
 
-1. Open `https://github.com/Josh-Point/project-manager`.
-2. Upload the five files from this package to the repository root.
-3. Ensure the main page is named exactly `index.html`.
-4. Commit the files to the branch used by GitHub Pages (normally `main`).
-5. Open **Settings → Pages**.
-6. Under **Build and deployment**, choose **Deploy from a branch**.
-7. Choose `main` and `/ (root)`, then save.
-8. Wait for the Pages deployment to finish, then open `https://josh-point.github.io/project-manager/` in a private/incognito window.
+`Cannot read properties of null (reading 'loginRedirect')`
 
-## Deploy with Git
+This replacement:
 
-```bash
-git clone https://github.com/Josh-Point/project-manager.git
-cd project-manager
-# Copy index.html, config.js, graph-data-service.js,
-# SHAREPOINT_DATA_MODEL-16.md and .nojekyll into this directory.
-git add index.html config.js graph-data-service.js SHAREPOINT_DATA_MODEL-16.md .nojekyll
-git commit -m "Connect Prototype 16 to SharePoint with Microsoft Graph"
-git push origin main
+1. Creates one MSAL `PublicClientApplication` instance.
+2. Awaits MSAL initialization and redirect processing exactly once.
+3. Makes concurrent or repeated initialization calls reuse the same promise.
+4. Makes `signIn()`, `signOut()` and token acquisition initialize MSAL defensively.
+5. Uses redirect fallback only when a popup is genuinely blocked, not for every popup-related message.
+6. Disables the sign-in controls while authentication is running.
+7. Adds versioned script URLs so GitHub Pages/browser caches do not mix old and new files.
+8. Preserves the Prototype 16 CSS and application workflow.
+
+## Replace the repository files using the GitHub website
+
+1. Download and extract the ZIP package.
+2. Open `replacement-package/deploy` on your computer.
+3. Open `https://github.com/Josh-Point/project-manager` and select the `main` branch.
+4. Confirm you are at the repository root—the file list containing the existing `index.html`, `config.js` and `graph-data-service.js`.
+5. Select **Add file → Upload files**.
+6. Drag **all files inside the extracted `deploy` folder** onto the upload page. Do not upload the `deploy` folder itself.
+7. GitHub will show the matching files as changed/replaced. Use the commit message:
+
+   `Replace Project Manager with corrected MSAL build`
+
+8. Commit directly to `main`.
+9. Open the repository's **Actions** or **Deployments** area and wait for the GitHub Pages deployment to show a green check.
+
+The repository root should contain at least:
+
+```text
+.nojekyll
+config.js
+graph-data-service.js
+index.html
+README.md
+SHA256SUMS.txt
 ```
 
-## Verify the Entra app before testing
+Extra reference documents may remain in the repository; the application does not load them.
 
-In Microsoft Entra admin center, open **PoINT Project Manager** and verify:
+## Clean test of Microsoft sign-in
 
-1. **Authentication → Single-page application** contains exactly:
-   `https://josh-point.github.io/project-manager/`
-2. **API permissions → Microsoft Graph → Delegated permissions** contains:
-   - `User.Read`
-   - `Sites.ReadWrite.All`
-3. There is no client secret.
+1. Close every existing Project Manager tab.
+2. Open an InPrivate/Incognito window. This avoids an old service or HTML file remaining in the browser cache.
+3. Open `https://josh-point.github.io/project-manager/`.
+4. The page should show **Sign in to Project Manager** without the old `loginRedirect` null error.
+5. Select **Sign in with Microsoft** once. The control changes to **Signing in…** while the request is active.
+6. Choose a Point Retail Microsoft 365 account that can open the Projects SharePoint site.
+7. If Microsoft shows a consent screen, verify that it lists only the configured delegated permissions (`User.Read` and `Sites.ReadWrite.All`) before accepting, subject to your organisation's consent policy.
+8. After sign-in, the top button should say **Sign out** and the connection label should say **SharePoint connected · live data**.
 
-The first user may be asked to consent. If organisational consent policy blocks it, an administrator must grant consent to the configured delegated permissions.
+## Test that Standard Project loads from PM Templates
 
-## Acceptance test 1 — Microsoft sign-in and Standard Project read
+1. After successful sign-in, select **Templates** in the left navigation.
+2. Confirm that **Standard Project** appears.
+3. Refresh the browser. Confirm that **Standard Project** still appears.
+4. Optionally open SharePoint in a second tab and confirm the same record exists in **PM Templates**. The application must not create a duplicate just by loading it.
 
-1. Open `https://josh-point.github.io/project-manager/`.
-2. Select **Sign in with Microsoft**.
-3. Use a Point Retail tenant account with access to the Projects SharePoint site.
-4. Confirm the footer changes to **SharePoint connected · live data**.
-5. Open **Templates**.
-6. Confirm **Standard Project** appears. This record must come from `PM Templates`; refreshing or using another authorised browser must show the same record.
-7. In SharePoint, confirm the application did not create duplicate `Standard Project` rows.
+Passing this test proves the chain:
 
-## Acceptance test 2 — template write
-
-Use a temporary record so the live template is not changed during the first write test.
-
-1. In **Templates**, choose **New template**.
-2. Name it `GRAPH TEST - DELETE`.
-3. Add two milestones, for example:
-   - `Project Start | Internal | 0`
-   - `Client Approval | Client Facing | 7`
-4. Save it.
-5. In SharePoint, verify:
-   - one new row exists in `PM Templates`;
-   - two linked rows exist in `PM Template Milestones`;
-   - the second row depends on the first;
-   - calendar-day offsets, categories and sort order are populated.
-6. Delete the temporary template in the HTML and confirm its header and milestone rows are removed from SharePoint.
-
-## Acceptance test 3 — project and review write
-
-Run this only after **Standard Project** has at least one configured template milestone.
-
-1. Choose **Create Job** and create `TEST-001`.
-2. Select Account Manager and Project Manager.
-3. Select **Standard Project**, review the generated baseline and approve it.
-4. In SharePoint, verify one `PM Projects` row and the linked `PM Milestones` rows.
-5. In the HTML, change one unlocked milestone date and choose **Accept changes** with a review note.
-6. Verify:
-   - one `PM Reviews` row;
-   - one `PM Milestone History` row for each changed milestone;
-   - updated `CurrentAcceptedDate` values;
-   - chronological `SortOrder` values (10, 20, 30…);
-   - `TargetCompletion` and programme health updated on the project.
-7. Delete the test records directly in SharePoint only after confirming the test is complete and no lookup dependencies remain.
-
-## Manager dropdown configuration
-
-With only `User.Read` and `Sites.ReadWrite.All`, Microsoft Graph does not expose SharePoint-group membership as a direct roster endpoint. To stay within the permissions already configured, `config.js` contains the approved display names for **Project Management @ PoINT Retail**:
-
-```js
-projectManagementGroupMemberNames: [
-  'Josh Stevens',
-  'Siri Nallamothu'
-]
+```text
+GitHub Pages → MSAL sign-in → delegated Microsoft Graph →
+https://pointretail.sharepoint.com/sites/projects → PM Templates
 ```
 
-The app resolves those names to numeric SharePoint user IDs from the site's user information. When the group changes, update this array and redeploy. Each listed person must already be known to the SharePoint site (normally achieved by being a site/group member and visiting the site). Existing project assignments are retained even if a name is later removed from the configuration.
+## If the test does not pass
 
-## Existing-schema compatibility
+### Microsoft sign-in library did not load
 
-The adapter inspects each SharePoint list's columns before writing. It supports the provisioned Prototype 16 schema and automatically uses the six optional integration-upgrade columns when present:
-
-- `PM Projects`: `TemplateVersion`, `InternalNotes`
-- `PM Milestones`: `DependencyType`
-- `PM Template Milestones`: `DependencyType`, `TemplateOffsetDays`
-- `PM Milestone History`: `BaselineVarianceDays`
-
-If those columns are absent, unsupported fields are omitted and dependency type/template offsets are derived from the existing lookup and offset fields. No list reprovisioning is required for the first read test.
-
-## Operational and security notes
-
-- The HTML and IDs are public on GitHub Pages; SharePoint data is not embedded in the files.
-- Every Graph request uses the signed-in user's delegated token. The user can do only what both the app permission and their SharePoint permissions allow.
-- `Sites.ReadWrite.All` is broad across sites available to the user. The code targets only `/sites/projects`, but this is not equivalent to server-side `Sites.Selected` enforcement.
-- Browser-only multi-list writes cannot provide a true server transaction. The adapter performs ordered writes, optimistic ETag checks and best-effort compensation if a later write fails. Do not close the tab during a write.
-- The external/public client tracker remains disabled. A static browser application must not store client passwords or expose client-safe data without a separate publishing design.
-- The Microsoft authentication library is loaded from Microsoft's CDN. If that CDN is blocked, the sign-in screen reports that the library did not load.
-
-## Troubleshooting
+Disable a content blocker for the page or try another network/browser. The app loads MSAL from Microsoft's `alcdn.msauth.net` CDN.
 
 ### Redirect URI mismatch
 
-Confirm the Entra SPA redirect URI is exactly `https://josh-point.github.io/project-manager/`, including the trailing slash.
+In Microsoft Entra, confirm the application has this exact **Single-page application** redirect URI, including the final slash:
 
-### Permission or consent error
+`https://josh-point.github.io/project-manager/`
 
-Confirm `User.Read` and `Sites.ReadWrite.All` are delegated Microsoft Graph permissions and the signed-in user can open `https://pointretail.sharepoint.com/sites/projects`.
+### Consent or permission denied
 
-### Required list not found
+Confirm the app has the delegated Microsoft Graph permissions `User.Read` and `Sites.ReadWrite.All`, and confirm the signed-in user can open `https://pointretail.sharepoint.com/sites/projects` directly.
 
-Verify these list titles are unchanged:
+### Required SharePoint list not found
+
+Confirm these list titles are unchanged:
 
 - PM Projects
 - PM Milestones
@@ -158,10 +121,24 @@ Verify these list titles are unchanged:
 - PM Templates
 - PM Template Milestones
 
-### Manager is missing
+### Sign-in works but Standard Project is absent
 
-Confirm the person's display name in `config.js` exactly matches Microsoft 365/SharePoint and that the person is known to the site.
+Open the SharePoint **PM Templates** list and verify that the item is named exactly `Standard Project`. If the item exists but is inactive, it will still be loaded into the Templates administration screen; it simply will not be offered for new projects.
 
-### Blank template milestone list
+### A browser still shows the old null error
 
-The existing `Standard Project` header can load while having zero linked `PM Template Milestones`. Open the template in the HTML, add milestones and save; do not rely on an unlinked `Test Milestone` row.
+Confirm the latest GitHub Pages deployment finished, close all Project Manager tabs, and reopen the production URL in an InPrivate/Incognito window. The replacement `index.html` requests:
+
+- `config.js?v=16.1.0-msal-fix`
+- `graph-data-service.js?v=16.1.0-msal-fix`
+
+Those versioned URLs prevent the repaired HTML from loading the previous JavaScript file.
+
+## Operational notes
+
+- The IDs and redirect URI in `config.js` are public SPA configuration, not secrets.
+- Do not add a client secret to browser code.
+- SharePoint data is not embedded in the GitHub Pages files.
+- Every Graph request runs with the signed-in user's delegated access and is limited by that user's SharePoint permissions.
+- `Sites.ReadWrite.All` is broader than the one Projects site even though this code targets only that site.
+- The external/public client tracker remains disabled in this browser-only build.
