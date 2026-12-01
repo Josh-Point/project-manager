@@ -97,21 +97,45 @@
     isSignedIn() { return Boolean(this.account); }
     getAccount() { return this.account; }
 
-    async signIn() {
-      const request = { scopes: config.scopes, redirectUri: config.redirectUri, prompt: 'select_account' };
-      try {
-        const response = await this.msal.loginPopup(request);
-        this.account = response.account;
-        this.msal.setActiveAccount(this.account);
-        return this.account;
-      } catch (error) {
-        if (/popup|window/i.test(error?.errorCode || error?.message || '')) {
-          await this.msal.loginRedirect(request);
-          return null;
-        }
-        throw error;
-      }
+async signIn() {
+  if (!this.msal) {
+    await this.init();
+  }
+
+  if (!this.msal) {
+    throw new Error('Microsoft sign-in could not be initialised. Please refresh the page and try again.');
+  }
+
+  const request = {
+    scopes: config.scopes,
+    redirectUri: config.redirectUri,
+    prompt: 'select_account'
+  };
+
+  try {
+    const response = await this.msal.loginPopup(request);
+
+    if (!response || !response.account) {
+      throw new Error('Microsoft sign-in completed but no account was returned.');
     }
+
+    this.account = response.account;
+    this.msal.setActiveAccount(this.account);
+    return this.account;
+
+  } catch (error) {
+    console.error('Microsoft sign-in error:', error);
+
+    const message = String(error?.errorCode || error?.message || '');
+
+    if (/popup|window|blocked/i.test(message)) {
+      await this.msal.loginRedirect(request);
+      return null;
+    }
+
+    throw error;
+  }
+}
 
     async signOut() {
       if (!this.account) return;
