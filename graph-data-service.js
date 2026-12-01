@@ -93,7 +93,7 @@
 
     async initializeMsal() {
       if (!window.msal?.PublicClientApplication) {
-        throw new Error('Microsoft sign-in library did not load. Check the internet connection, content blockers, and Content Security Policy, then reload the page.');
+        throw new Error('The locally bundled Microsoft sign-in component did not load. Re-upload every file from the replacement package, then reload the page.');
       }
       for (const key of ['clientId', 'tenantId', 'redirectUri', 'siteHost', 'sitePath']) {
         if (!config[key]) throw new Error(`Project Manager configuration is missing '${key}'. Replace config.js with the supplied file.`);
