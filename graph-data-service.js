@@ -31,6 +31,71 @@
   const slug = value => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100) || `template-${Date.now()}`;
   const depToUi = value => /project start/i.test(value || '') ? 'projectStart' : /milestone/i.test(value || '') ? 'milestone' : /none/i.test(value || '') ? 'none' : '';
   const depToSp = value => value === 'projectStart' ? 'Project Start' : value === 'milestone' ? 'Milestone' : 'None';
+  const CLIENT_PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const CLIENT_PASSWORD_PATTERN = /^[A-HJ-NP-Z2-9]{8}$/;
+  const CLIENT_PASSWORD_MARKER_PATTERN = /^\[\[POINT_CLIENT_PASSWORD:([A-HJ-NP-Z2-9]{8})\]\]$/;
+  const PENDING_DATE_MARKER_PATTERN = /^\[\[POINT_PENDING_DATE:(\d{4}-\d{2}-\d{2})\]\]$/;
+  const PENDING_DATE_COLUMNS = ['PendingProposedDate', 'PendingDate', 'ProposedDate'];
+
+  function generateClientPassword() {
+    if (!window.crypto?.getRandomValues) throw new GraphError('Secure password generation is unavailable. Open Project Manager over HTTPS.');
+    const bytes = new Uint8Array(8);
+    window.crypto.getRandomValues(bytes);
+    return Array.from(bytes, value => CLIENT_PASSWORD_ALPHABET[value & 31]).join('');
+  }
+
+  function stripClientPasswordMarker(notes) {
+    return String(notes || '').split(/\r?\n/).filter(line => !CLIENT_PASSWORD_MARKER_PATTERN.test(line.trim())).join('\n').replace(/\s+$/, '');
+  }
+
+  function embeddedClientPassword(notes) {
+    for (const line of String(notes || '').split(/\r?\n/)) {
+      const match = line.trim().match(CLIENT_PASSWORD_MARKER_PATTERN);
+      if (match) return match[1];
+    }
+    return '';
+  }
+
+  function clientPasswordFromFields(fields) {
+    for (const value of [fields?.ClientAccessPassword, fields?.ClientAccessSecretId]) {
+      const password = String(value || '').trim();
+      if (CLIENT_PASSWORD_PATTERN.test(password)) return password;
+    }
+    return embeddedClientPassword(fields?.InternalNotes);
+  }
+
+  function internalNotesWithPassword(notes, password) {
+    const visible = stripClientPasswordMarker(notes);
+    const marker = `[[POINT_CLIENT_PASSWORD:${password}]]`;
+    return visible ? `${visible}\n${marker}` : marker;
+  }
+
+  function stripPendingDateMarker(notes) {
+    return String(notes || '').split(/\r?\n/).filter(line => !PENDING_DATE_MARKER_PATTERN.test(line.trim())).join('\n').replace(/\s+$/, '');
+  }
+
+  function embeddedPendingDate(notes) {
+    for (const line of String(notes || '').split(/\r?\n/)) {
+      const match = line.trim().match(PENDING_DATE_MARKER_PATTERN);
+      if (match) return match[1];
+    }
+    return '';
+  }
+
+  function pendingDateFromFields(fields) {
+    for (const column of PENDING_DATE_COLUMNS) {
+      const value = day(fields?.[column]);
+      if (value) return value;
+    }
+    return embeddedPendingDate(fields?.InternalNote);
+  }
+
+  function internalNoteWithPendingDate(notes, pendingDate) {
+    const visible = stripPendingDateMarker(notes);
+    if (!pendingDate) return visible;
+    const marker = `[[POINT_PENDING_DATE:${pendingDate}]]`;
+    return visible ? `${visible}\n${marker}` : marker;
+  }
 
   function deriveHealth(project, milestones) {
     if (project.status === 'Closed') return { label: 'Closed', key: 'closed', reason: 'Project is closed' };
@@ -123,6 +188,7 @@
 
     isSignedIn() { return Boolean(this.account); }
     getAccount() { return this.account; }
+    generateClientPassword() { return generateClientPassword(); }
 
     async signIn() {
       await this.init();
@@ -244,6 +310,33 @@
       }));
     }
 
+    async clientPasswordFields(password, currentFields = {}, visibleNotes) {
+      if (!CLIENT_PASSWORD_PATTERN.test(String(password || ''))) throw new GraphError('A project password must be exactly 8 generated characters.');
+      const names = await this.columns(LISTS.projects);
+      const notes = visibleNotes === undefined ? currentFields.InternalNotes : visibleNotes;
+      const cleanNotes = stripClientPasswordMarker(notes);
+      if (names.has('ClientAccessPassword')) return { ClientAccessPassword: password, InternalNotes: cleanNotes };
+      if (names.has('ClientAccessSecretId')) return { ClientAccessSecretId: password, InternalNotes: cleanNotes };
+      // The working SharePoint schema has no dedicated plaintext-password column.
+      // Keep the credential on the project item in a reserved InternalNotes marker,
+      // while projectFrom() removes that marker from normal internal-note content.
+      return { InternalNotes: internalNotesWithPassword(notes, password) };
+    }
+
+    async pendingDateFields(pendingDate, currentFields = {}, visibleNote) {
+      if (pendingDate && !/^\d{4}-\d{2}-\d{2}$/.test(String(pendingDate))) throw new GraphError('A pending milestone date must use YYYY-MM-DD format.');
+      const names = await this.columns(LISTS.milestones);
+      const note = visibleNote === undefined ? currentFields.InternalNote : visibleNote;
+      const cleanNote = stripPendingDateMarker(note);
+      for (const column of PENDING_DATE_COLUMNS) {
+        if (names.has(column)) return { [column]: pendingDate || null, InternalNote: cleanNote };
+      }
+      // The current list has no dedicated pending-date column. Keep the proposal
+      // in a reserved InternalNote marker while milestoneFrom() hides the marker
+      // from normal note content. This persists drafts without a schema change.
+      return { InternalNote: internalNoteWithPendingDate(note, pendingDate) };
+    }
+
     async items(listName) {
       const siteId = await this.getSiteId(), listId = await this.getListId(listName);
       return this.allPages(`/sites/${siteId}/lists/${listId}/items?$expand=fields&$top=999`);
@@ -358,7 +451,8 @@
         projectManagerId: managerId, manager: team.get(managerId)?.displayName || f.ProjectManager || '',
         startDate: day(f.StartDate), targetDate: day(f.TargetCompletion), status: f.ProjectStatus || 'Active',
         closedDate: day(f.ClosedOn), templateId: idOf(f, 'PMTemplate'), templateVersion: integer(f.TemplateVersion, 1),
-        notes: f.InternalNotes || '', clientNote: f.ClientNote || '', clientAccessEnabled: bool(f.ClientAccessEnabled),
+        notes: stripClientPasswordMarker(f.InternalNotes), clientNote: f.ClientNote || '', clientAccessEnabled: bool(f.ClientAccessEnabled),
+        clientPassword: clientPasswordFromFields(f),
         baselineApproved: bool(f.BaselineApproved), baselineApprovedAt: f.BaselineApprovedOn || '',
         baselineApprovalNote: f.BaselineApprovalNote || '', programmeHealth: f.ProgrammeHealth || 'On Track',
         createdAt: f.Created || '', createdBy: team.get(idOf(f, 'Author'))?.displayName || item.createdBy?.user?.displayName || '',
@@ -371,10 +465,10 @@
       return {
         id: String(item.id), etag: item.eTag || item['@odata.etag'] || '', projectId: idOf(f, 'PMProject'),
         name: f.Title || '', category: f.MilestoneCategory || 'Internal', baselineDate: day(f.InitialBaselineDate),
-        currentDate: day(f.CurrentAcceptedDate), complete: bool(f.IsCompleted),
+        currentDate: day(f.CurrentAcceptedDate), pendingDate: pendingDateFromFields(f), complete: bool(f.IsCompleted),
         dependencyType: this.dependencyType(f, 'DependencyMilestone'), dependsOnId: idOf(f, 'DependencyMilestone') || null,
         dependencyOffset: integer(f.DependencyOffsetDays), locked: bool(f.IsLocked), sequence: integer(f.SortOrder, 10),
-        internalNote: f.InternalNote || '', clientUpdate: f.ClientUpdate || ''
+        internalNote: stripPendingDateMarker(f.InternalNote), clientUpdate: f.ClientUpdate || ''
       };
     }
 
@@ -457,11 +551,13 @@
       const existing = await this.items(LISTS.projects);
       if (existing.some(row => String(row.fields?.JobCode || '').toLowerCase() === String(input.jobNumber).toLowerCase())) throw new GraphError(`Job code '${input.jobNumber}' already exists.`, 409);
       const actorId = await this.actorId();
+      const clientPassword = generateClientPassword();
       let project = null;
       const createdMilestones = [];
       try {
         const target = input.milestones.map(m => m.currentDate).filter(Boolean).sort().at(-1) || input.startDate;
         const initialHealth = deriveHealth({ status: 'Active', startDate: input.startDate }, input.milestones);
+        const passwordFields = await this.clientPasswordFields(clientPassword, {}, input.notes || '');
         project = await this.create(LISTS.projects, {
           Title: input.name, JobCode: input.jobNumber, ClientName: input.client,
           AccountManagerLookupId: input.accountManagerId, ProjectManagerLookupId: input.projectManagerId,
@@ -469,7 +565,9 @@
           PMTemplateLookupId: input.templateId, TemplateVersion: input.templateVersion,
           BaselineApproved: true, BaselineApprovedByLookupId: actorId, BaselineApprovedOn: new Date().toISOString(),
           BaselineApprovalNote: input.baselineApprovalNote || '', ProgrammeHealth: initialHealth.label,
-          ClientAccessEnabled: false, ClientNote: input.clientNote || '', InternalNotes: input.notes || ''
+          ClientAccessEnabled: true, ClientNote: input.clientNote || '', InternalNotes: input.notes || '',
+          ClientAccessLastFour: clientPassword.slice(-4), ClientAccessRotatedAt: new Date().toISOString(),
+          ClientAccessRotatedByLookupId: actorId, ...passwordFields
         });
         const ordered = [...input.milestones].sort((a, b) => a.sequence - b.sequence), clientToServer = new Map();
         for (const milestone of ordered) {
@@ -591,11 +689,35 @@
       if (patch.category !== undefined) fields.MilestoneCategory = patch.category;
       if (patch.complete !== undefined) fields.IsCompleted = patch.complete;
       if (patch.locked !== undefined) fields.IsLocked = patch.locked;
-      if (patch.internalNote !== undefined) fields.InternalNote = patch.internalNote;
+      if (patch.internalNote !== undefined) Object.assign(fields, await this.pendingDateFields(current.pendingDate, row.fields || {}, patch.internalNote));
       if (patch.clientUpdate !== undefined) fields.ClientUpdate = patch.clientUpdate;
       await this.update(LISTS.milestones, id, fields, patch.etag || row.eTag || '*');
       await this.refreshProjectDerived(current.projectId);
       return this.milestoneFrom(await this.item(LISTS.milestones, id));
+    }
+
+    async savePendingDates(projectId, input = {}) {
+      if (!Array.isArray(input.changes) || !input.changes.length) throw new GraphError('At least one pending milestone update is required.');
+      const results = [];
+      for (const change of input.changes) {
+        const row = await this.item(LISTS.milestones, change.milestoneId);
+        const milestone = this.milestoneFrom(row);
+        if (milestone.projectId !== projectId) throw new GraphError('Every pending milestone must belong to the project.');
+        if (change.expectedCurrentDate && milestone.currentDate !== change.expectedCurrentDate) throw new GraphError(`The accepted date for '${milestone.name}' changed after you opened the project. Refresh before saving the proposal.`, 409);
+        const pendingDate = day(change.pendingDate);
+        if (pendingDate && Number.isNaN(Date.parse(`${pendingDate}T00:00:00Z`))) throw new GraphError(`The proposed date for '${milestone.name}' is invalid.`);
+        if (pendingDate && milestone.locked) throw new GraphError(`Unlock '${milestone.name}' before proposing a new date.`, 409);
+        if (pendingDate === milestone.currentDate) {
+          Object.assign(change, { pendingDate: '' });
+        }
+        const desired = pendingDate === milestone.currentDate ? '' : pendingDate;
+        if (desired !== milestone.pendingDate) {
+          const fields = await this.pendingDateFields(desired, row.fields || {});
+          await this.update(LISTS.milestones, milestone.id, fields, row.eTag || '*');
+        }
+        results.push({ milestoneId: milestone.id, pendingDate: desired });
+      }
+      return { projectId, changes: results };
     }
 
     async addMilestone(projectId, input) {
@@ -622,6 +744,7 @@
       for (let i = 0; i < current.length; i++) {
         if (current[i].projectId !== projectId) throw new GraphError('Every changed milestone must belong to the project.');
         if (current[i].currentDate !== input.changes[i].expectedCurrentDate) throw new GraphError(`The accepted date for '${current[i].name}' changed after you opened the project. Refresh and review again.`, 409);
+        if (current[i].pendingDate !== input.changes[i].newDate) throw new GraphError(`The saved pending date for '${current[i].name}' changed after you opened the project. Refresh and review again.`, 409);
         if (current[i].locked) throw new GraphError(`Unlock '${current[i].name}' before changing its accepted date.`, 409);
       }
       let review = null;
@@ -641,13 +764,14 @@
             ChangedByLookupId: actorId, ChangedOn: at
           });
           historyRows.push(history);
-          await this.update(LISTS.milestones, milestone.id, { CurrentAcceptedDate: change.newDate }, change.expectedEtag || rows[i].eTag || '*');
-          changed.push({ row: rows[i], before: milestone.currentDate });
+          const acceptedFields = { CurrentAcceptedDate: change.newDate, ...(await this.pendingDateFields('', rows[i].fields || {})) };
+          await this.update(LISTS.milestones, milestone.id, acceptedFields, rows[i].eTag || '*');
+          changed.push({ row: rows[i], before: milestone.currentDate, pendingBefore: milestone.pendingDate });
         }
         await this.refreshProjectDerived(projectId);
         return { reviewId: String(review.id), changeCount: input.changes.length };
       } catch (error) {
-        for (const item of changed.reverse()) { try { await this.update(LISTS.milestones, String(item.row.id), { CurrentAcceptedDate: item.before }, '*'); } catch {} }
+        for (const item of changed.reverse()) { try { await this.update(LISTS.milestones, String(item.row.id), { CurrentAcceptedDate: item.before, ...(await this.pendingDateFields(item.pendingBefore, item.row.fields || {})) }, '*'); } catch {} }
         for (const item of historyRows.reverse()) { try { await this.remove(LISTS.history, String(item.id)); } catch {} }
         if (review?.id) { try { await this.remove(LISTS.reviews, String(review.id)); } catch {} }
         throw error;
@@ -656,7 +780,6 @@
 
     async patchProject(id, input) {
       const row = await this.item(LISTS.projects, id), actorId = await this.actorId();
-      if (input.clientAccessEnabled === true) throw new GraphError('Client access cannot be enabled until the separate client-safe publishing phase is deployed.', 409);
       if (input.accountManagerId || input.projectManagerId) {
         const f = row.fields || {};
         this.validateManagerIds(input.accountManagerId || idOf(f, 'AccountManager'), input.projectManagerId || idOf(f, 'ProjectManager'));
@@ -670,11 +793,33 @@
       }
       if (input.accountManagerId !== undefined) fields.AccountManagerLookupId = input.accountManagerId;
       if (input.projectManagerId !== undefined) fields.ProjectManagerLookupId = input.projectManagerId;
-      if (input.notes !== undefined) fields.InternalNotes = input.notes;
+      if (input.notes !== undefined) {
+        const currentPassword = clientPasswordFromFields(row.fields || {});
+        if (currentPassword) Object.assign(fields, await this.clientPasswordFields(currentPassword, row.fields || {}, input.notes));
+        else fields.InternalNotes = input.notes;
+      }
       if (input.clientNote !== undefined) fields.ClientNote = input.clientNote;
       if (input.clientAccessEnabled !== undefined) fields.ClientAccessEnabled = input.clientAccessEnabled;
       await this.update(LISTS.projects, id, fields, input.etag || row.eTag || '*');
       return { projectId: id };
+    }
+
+    async setClientPassword(id, input = {}) {
+      const row = await this.item(LISTS.projects, id);
+      const current = clientPasswordFromFields(row.fields || {});
+      if (current && input.regenerate !== true) return { projectId: id, password: current, unchanged: true };
+      const actorId = await this.actorId();
+      let password = generateClientPassword();
+      while (password === current) password = generateClientPassword();
+      const fields = await this.clientPasswordFields(password, row.fields || {});
+      Object.assign(fields, {
+        ClientAccessEnabled: true,
+        ClientAccessLastFour: password.slice(-4),
+        ClientAccessRotatedAt: new Date().toISOString(),
+        ClientAccessRotatedByLookupId: actorId
+      });
+      await this.update(LISTS.projects, id, fields, input.etag || row.eTag || '*');
+      return { projectId: id, password, unchanged: false };
     }
 
     async deleteTemplate(id) {
@@ -694,8 +839,12 @@
       if (method === 'POST' && path === '/api/projects') return this.createProject(body);
       let match = path.match(/^\/api\/projects\/([^/]+)$/);
       if (method === 'PATCH' && match) return this.patchProject(match[1], body);
+      match = path.match(/^\/api\/projects\/([^/]+)\/client-password$/);
+      if (method === 'POST' && match) return this.setClientPassword(match[1], body || {});
       match = path.match(/^\/api\/projects\/([^/]+)\/milestones$/);
       if (method === 'POST' && match) return this.addMilestone(match[1], body);
+      match = path.match(/^\/api\/projects\/([^/]+)\/pending-dates$/);
+      if (method === 'PUT' && match) return this.savePendingDates(match[1], body || {});
       match = path.match(/^\/api\/projects\/([^/]+)\/reviews$/);
       if (method === 'POST' && match) return this.acceptReview(match[1], body);
       match = path.match(/^\/api\/milestones\/([^/]+)$/);
