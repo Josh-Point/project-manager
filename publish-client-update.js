@@ -1,4 +1,4 @@
-/* PoINT Project Manager — manual client publisher v16.6.0
+/* PoINT Project Manager — manual client publisher v16.7.0
  * Produces the exact snapshot and SHA-256 filename expected by
  * https://josh-point.github.io/clientprojecttracker/
  */
@@ -9,7 +9,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const BUILD = '16.6.0';
+  const BUILD = '16.7.0';
   const DEFAULT_TRACKER_URL = 'https://josh-point.github.io/clientprojecttracker/';
   const METADATA_PREFIX = 'point.clientPublisher.published.';
   const PASSWORD_PATTERN = /^[A-HJ-NP-Z2-9]{8}$/;
