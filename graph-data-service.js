@@ -360,9 +360,9 @@
       return this.graph('PATCH', `/sites/${siteId}/lists/${listId}/items/${id}/fields`, clean, { 'if-match': etag || '*' });
     }
 
-    async remove(listName, id) {
+    async remove(listName, id, etag = '*') {
       const siteId = await this.getSiteId(), listId = await this.getListId(listName);
-      await this.graph('DELETE', `/sites/${siteId}/lists/${listId}/items/${id}`, undefined, { 'if-match': '*' });
+      await this.graph('DELETE', `/sites/${siteId}/lists/${listId}/items/${id}`, undefined, { 'if-match': etag });
     }
 
     collectPeople(rows) {
@@ -500,6 +500,42 @@
       };
     }
 
+    async canDeleteMilestones() {
+      // This list is a UI/workflow gate; actual deletion is ALSO enforced by SharePoint item permissions.
+      // Configure 'PM Milestones' so normal editors lack Delete Items and approved users have it.
+      const catalog=await this.lists();
+      if(!catalog.some(x=>x.displayName==='PM Delete Approvers'))return false;
+      try {
+        const profile=await this.getProfile();
+        const identifiers=new Set([profile.userPrincipalName,profile.mail,this.account?.username].filter(Boolean).map(x=>String(x).trim().toLowerCase()));
+        const rows=await this.items('PM Delete Approvers');
+        return rows.some(row=>{
+          const f=row.fields||{};
+          const email=String(f.Email||f.ApprovedEmail||f.UPN||'').trim().toLowerCase();
+          return email&&identifiers.has(email)&&(f.Enabled===true||f.Enabled===1||String(f.Enabled).toLowerCase()==='true');
+        });
+      }catch(error){console.warn('Delete permission could not be verified',error);return false}
+    }
+
+    async deleteMilestone(id, options={}) {
+      // Re-evaluate immediately before a destructive request: a copied API call must not bypass the UI.
+      if(!await this.canDeleteMilestones())throw new GraphError('Your account is not approved to delete milestones.',403);
+      const row=await this.item(LISTS.milestones,id),milestone=this.milestoneFrom(row);
+      const projectRow=await this.item(LISTS.projects,milestone.projectId);
+      if((projectRow.fields?.ProjectStatus||'Active')!=='Active')throw new GraphError('Reopen the project before deleting milestones.',409);
+      if(options.etag&&row.eTag&&options.etag!==row.eTag)throw new GraphError('This milestone changed after you opened it. Refresh before deleting.',409);
+      const allRows=await this.items(LISTS.milestones),projectRows=allRows.filter(x=>idOf(x.fields,'PMProject')===milestone.projectId);
+      if(projectRows.length<=1)throw new GraphError('A project must keep at least one milestone.',409);
+      if(allRows.some(x=>String(x.id)!==id&&idOf(x.fields,'DependencyMilestone')===id))throw new GraphError('Another milestone depends on this one. Reassign or remove the dependency first.',409);
+      const historyRows=await this.items(LISTS.history);
+      if(historyRows.some(x=>idOf(x.fields,'PMMilestone')===id))throw new GraphError('A milestone with accepted review history cannot be deleted. Preserve the audit trail.',409);
+      if(milestone.pendingDate)throw new GraphError('Discard the saved pending proposal before deleting.',409);
+      // Microsoft Graph executes with the user's delegated token. SharePoint must enforce Delete Items privilege.
+      await this.remove(LISTS.milestones,id,row.eTag||'*');
+      await this.refreshProjectDerived(milestone.projectId);
+      return {deletedMilestoneId:id,projectId:milestone.projectId};
+    }
+
     async bootstrap() {
       const [projectRows, milestoneRows, templateRows, templateItemRows, reviewRows, historyRows] = await Promise.all([
         this.items(LISTS.projects), this.items(LISTS.milestones), this.items(LISTS.templates),
@@ -528,7 +564,8 @@
         const f = row.fields || {}, reviewerId = idOf(f, 'ReviewedBy');
         return { id: String(row.id), projectId: idOf(f, 'PMProject'), note: f.ReviewNote || '', changedAt: f.ReviewDate || '', changedBy: teamMap.get(reviewerId)?.displayName || f.ReviewedBy || reviewerId, changes: historyByReview.get(String(row.id)) || [] };
       });
-      return { version: 16, site: `https://${config.siteHost}${config.sitePath}`, groupName: config.groupName, team, projects, milestones, templates, history };
+      const canDeleteMilestones=await this.canDeleteMilestones();
+      return { permissions:{canDeleteMilestones,deletePermissionSource:'PM Delete Approvers + SharePoint Delete Items permission'}, version: 16, site: `https://${config.siteHost}${config.sitePath}`, groupName: config.groupName, team, projects, milestones, templates, history };
     }
 
     validateManagerIds(accountManagerId, projectManagerId) {
@@ -849,6 +886,7 @@
       if (method === 'POST' && match) return this.acceptReview(match[1], body);
       match = path.match(/^\/api\/milestones\/([^/]+)$/);
       if (method === 'PATCH' && match) return this.patchMilestone(match[1], body);
+      if (method === 'DELETE' && match) return this.deleteMilestone(match[1], body || {});
       if (method === 'POST' && path === '/api/templates') return this.saveTemplate(body);
       match = path.match(/^\/api\/templates\/([^/]+)$/);
       if (method === 'PUT' && match) return this.saveTemplate(body, match[1]);
