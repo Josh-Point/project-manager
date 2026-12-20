@@ -76,6 +76,52 @@
   .client-publish-status.warn{background:#fff4e8;color:#9b4d00}
   .client-publish-status.good{background:#e9f6ee;color:#217342}
   .client-publisher-card button:disabled{opacity:.5;cursor:not-allowed}
+
+  /* 16.9: clean, legible workspace styling; retain PoINT identity and accepted-date emphasis. */
+  :root{--ink:#24283b;--muted:#6d7485;--line:#e4e7ef;--soft:#f7f8fc;--panel:#fff;
+    --nav:#171c35;--nav2:#292e50;--accent:#e85b41;--accent-dark:#cf4630;--teal:#3565c9;
+    --shadow:0 9px 26px rgba(31,40,79,.065);--radius:12px}
+  html,body{background:#f6f7fb;letter-spacing:-.007em}
+  :focus-visible{outline:3px solid #6b93f1!important;outline-offset:2px}
+  .sidebar{background:#191e36;border-right:1px solid #313653;padding:22px 14px}
+  .brand{padding:3px 11px 23px;border-bottom:1px solid #343952}
+  .brand-mark{box-shadow:none;border-radius:10px}
+  .brand-sub{color:#abb3d0}
+  .nav{gap:4px}.nav button{border-radius:8px;color:#c4c9dc;min-height:43px;font-size:13px;padding:11px 13px}
+  .nav button:hover{background:#2b3150}.nav button.active{background:#323d69;box-shadow:inset 3px 0 #ff866d;color:#fff}
+  .topbar{height:68px;padding:0 30px;box-shadow:0 1px 2px rgba(26,30,54,.035)}
+  .content{padding:28px 30px 48px;max-width:1650px}
+  .page-head h1{font-size:28px;font-weight:800;letter-spacing:-.035em}
+  .eyebrow{color:#b64b40}.card,.stat,.template-card,.schema-card{border:1px solid #e5e8f0;box-shadow:0 2px 10px rgba(31,40,79,.035);border-radius:12px}
+  .card-head{background:#fff}.card-head h2{font-size:15px;font-weight:800}
+  .btn{border-radius:7px;box-shadow:0 1px 2px rgba(25,29,51,.04);transition:background-color .13s,border-color .13s,box-shadow .13s,transform .13s}
+  .btn:hover:not(:disabled){border-color:#a5b2d1;box-shadow:0 3px 10px rgba(36,44,85,.08)}
+  .btn:active:not(:disabled){transform:translateY(1px)}
+  .btn.primary{background:#3265cb;border-color:#3265cb;box-shadow:none}
+  .btn.primary:hover:not(:disabled){background:#2654b0;border-color:#2654b0}
+  .btn:disabled{opacity:.64;cursor:wait;transform:none}
+  .detail-hero .btn.primary{background:#3265cb;border-color:#3265cb}
+  .stat{padding:19px 20px}.stat-value{font-size:30px}
+  .tabs{background:#ebedf4}.tabs button.active{color:#315cba}
+  .data-table th{background:#f8f9fd;color:#687185;font-size:10px;letter-spacing:.075em;border-color:#e7eaf2}
+  .data-table td{border-color:#edf0f6}.data-table tbody tr.clickable:hover{background:#f4f7ff}
+  .search input,.field input,.field select,.field textarea{border-color:#dce1eb}
+  .search input:focus,.field input:focus,.field select:focus,.field textarea:focus{border-color:#7f9cdd;box-shadow:0 0 0 3px #e6edff;outline:0}
+  .modal{border-radius:13px}.modal-backdrop{backdrop-filter:blur(2px)}
+  .accepted-date-col{background:#e7f6f0!important;border-left:2px solid #6db498;border-right:2px solid #6db498}
+  th.accepted-date-col{background:#d4eee3!important;color:#185f49!important}
+  .action-status[hidden],.activity-track[hidden]{display:none!important}
+  .action-status{display:inline-flex;align-items:center;gap:9px;color:#2556b4;background:#eaf1ff;border:1px solid #ccdafa;border-radius:7px;padding:8px 12px;font-size:12px;font-weight:750;white-space:nowrap}
+  .action-spinner,.btn.is-working::before{content:'';display:inline-block;width:13px;height:13px;flex:0 0 13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:pointSpin .7s linear infinite}
+  .btn.is-working{cursor:wait!important;opacity:.8}.btn.is-working:disabled{opacity:.8}
+  .activity-track{position:fixed;z-index:50;top:0;left:0;width:100%;height:3px;background:#dfe8fc;pointer-events:none}
+  .activity-progress{height:100%;width:32%;background:#4b72db;animation:pointProgress 1.25s ease-in-out infinite alternate}
+  @keyframes pointSpin{to{transform:rotate(360deg)}}
+  @keyframes pointProgress{from{transform:translateX(-100%)}to{transform:translateX(320%)}}
+  @media(max-width:900px){.action-status{max-width:175px;overflow:hidden;text-overflow:ellipsis}.topbar{padding:0 16px}}
+  @media(max-width:560px){.action-status{position:fixed;bottom:16px;right:15px;max-width:calc(100vw - 30px);z-index:18;box-shadow:var(--shadow)}}
+  @media(prefers-reduced-motion:reduce){.action-spinner,.btn.is-working::before,.activity-progress{animation:none!important}}
+  @media print{.activity-track,.action-status{display:none!important}}
 </style>
 </head>
 <body>
@@ -89,30 +135,67 @@
         <button data-view="templates"><span class="ico">◫</span>Templates</button>
         <button data-view="schema"><span class="ico">⌘</span>SharePoint Setup</button>
       </nav>
-      <div class="sidebar-foot"><div class="app-version">Version <strong id="appVersion">16.8.0</strong></div><div class="mode-pill"><span class="dot" id="connectionDot"></span><span id="connectionLabel">Microsoft sign-in · SharePoint live data</span></div></div>
+      <div class="sidebar-foot"><div class="app-version">Version <strong id="appVersion">16.9.0</strong></div><div class="mode-pill"><span class="dot" id="connectionDot"></span><span id="connectionLabel">Microsoft sign-in · SharePoint live data</span></div></div>
     </aside>
     <main class="main">
       <header class="topbar">
         <div style="display:flex;align-items:center;gap:11px"><button class="btn small mobile-menu" id="mobileMenu">☰</button><div class="crumb" id="crumb"><strong>Projects</strong> / Active Jobs</div></div>
-        <div class="top-actions"><button class="btn small" id="exportBackup">Export backup</button><button class="btn small" id="importBackup">Import backup</button><input type="file" id="importFile" accept="application/json" hidden><button class="btn small" id="authButton">Sign in with Microsoft</button><div class="avatar" id="userAvatar" title="Not signed in">··</div></div>
+        <div class="top-actions"><div class="action-status" id="actionStatus" role="status" aria-live="polite" aria-atomic="true" hidden><span class="action-spinner" aria-hidden="true"></span><span id="actionStatusText">Saving…</span></div><button class="btn small" id="exportBackup">Export backup</button><button class="btn small" id="importBackup">Import backup</button><input type="file" id="importFile" accept="application/json" hidden><button class="btn small" id="authButton">Sign in with Microsoft</button><div class="avatar" id="userAvatar" title="Not signed in">··</div></div>
       </header>
       <div class="content" id="app"></div>
-      <footer class="main-footer">PoINT Project Manager · Version <strong>16.8.0</strong></footer>
+      <footer class="main-footer">PoINT Project Manager · Version <strong>16.9.0</strong></footer>
     </main>
   </div>
-  <div id="modalRoot"></div><div class="toast-wrap" id="toasts"></div>
-<script src="msal-browser.min.js?v=16.8.0-managed-views-delete"></script>
-<script src="config.js?v=16.8.0-managed-views-delete"></script>
-<script src="graph-data-service.js?v=16.8.0-managed-views-delete"></script>
-<script src="publish-client-update.js?v=16.8.0-managed-views-delete"></script>
+  <div id="modalRoot"></div><div class="toast-wrap" id="toasts" role="status" aria-live="polite"></div><div class="activity-track" id="activityTrack" hidden><div class="activity-progress"></div></div>
+<script src="msal-browser.min.js?v=16.9.0-feedback-remembered-signin-r2"></script>
+<script src="config.js?v=16.9.0-feedback-remembered-signin-r2"></script>
+<script src="graph-data-service.js?v=16.9.0-feedback-remembered-signin-r2"></script>
+<script src="publish-client-update.js?v=16.9.0-feedback-remembered-signin-r2"></script>
 <script>
 (() => {
   'use strict';
-  async function apiRequest(path,options={}){return window.PoINTGraphApi.request(path,options)}
+  // One in-flight instance of an identical write; show feedback from request start through completion.
+  const activeWriteKeys=new Set();
+  const busyButtonCounts=new WeakMap();
+  let liveRequests=0, latestActionElement=null;
+  function actionFeedback(message='Saving changes…'){
+    const panel=document.getElementById('actionStatus'),bar=document.getElementById('activityTrack');
+    panel.hidden=bar.hidden=liveRequests===0;
+    document.getElementById('actionStatusText').textContent=message;
+  }
+  function setButtonBusy(button, busy){
+    if(!button || !button.isConnected || button.tagName!=='BUTTON')return;
+    const n=Math.max(0,(busyButtonCounts.get(button)||0)+(busy?1:-1));
+    if(busy){if(!n || n===1){button.dataset.preBusyDisabled=button.disabled?'1':'0';button.dataset.preBusyLabel=button.textContent;button.disabled=true;button.classList.add('is-working');button.setAttribute('aria-busy','true');}} 
+    else if(n===0){if(button.dataset.preBusyDisabled==='0')button.disabled=false;button.classList.remove('is-working');button.removeAttribute('aria-busy');delete button.dataset.preBusyDisabled;delete button.dataset.preBusyLabel;}
+    busyButtonCounts.set(button,n);
+  }
+  document.addEventListener('click',event=>{
+    const b=event.target.closest?.('button');
+    if(b?.classList.contains('is-working')){event.preventDefault();event.stopImmediatePropagation();return}
+    if(b)latestActionElement=b;
+  },true);
+  document.addEventListener('submit',event=>{latestActionElement=event.submitter||event.target.querySelector('[type="submit"]');},true);
+  document.addEventListener('change',event=>{if(event.target.matches('input,select'))latestActionElement=null;},true);
+  async function apiRequest(path,options={}){
+    const method=String(options.method||'GET').toUpperCase(),isWrite=method!=='GET';
+    const key=isWrite?method+' '+path+' '+(options.body||''):'';
+    if(isWrite&&activeWriteKeys.has(key))throw new Error('This change is already being saved. Please wait for confirmation.');
+    const target=isWrite&&path.indexOf('/pending-dates')<0?latestActionElement:null;
+    if(isWrite){activeWriteKeys.add(key);setButtonBusy(target,true)}
+    liveRequests++;actionFeedback(isWrite?'Saving to SharePoint…':'Loading SharePoint data…');
+    try{return await window.PoINTGraphApi.request(path,options)}
+    finally{
+      if(isWrite){activeWriteKeys.delete(key);setButtonBusy(target,false)}
+      liveRequests=Math.max(0,liveRequests-1);
+      actionFeedback(liveRequests?'Finishing changes…':'');
+    }
+  }
   const teamIdByName=name=>PROJECT_MANAGEMENT_GROUP.members.find(person=>person.displayName===name)?.id||'';
   const templatePayload=t=>({name:t.name,key:t.key||undefined,description:t.description||'',active:t.active!==false,version:Number(t.version)||1,items:[...t.items].sort((a,b)=>a.sequence-b.sequence).map((item,idx)=>({clientId:item.id,name:item.name,category:item.category,offset:Number(item.offset)||0,sequence:(idx+1)*10,dependencyType:item.dependencyType||(item.dependsOnItemId?'milestone':'projectStart'),dependsOnId:item.dependsOnItemId||null,dependencyOffset:Number(item.dependencyOffset)||0,lockedByDefault:Boolean(item.lockedByDefault),defaultClientUpdate:item.defaultClientUpdate||''}))});
   async function refreshFromApi(message=''){const payload=await apiRequest('/api/bootstrap');data={version:16,templates:payload.templates||[],projects:payload.projects||[],milestones:payload.milestones||[],history:payload.history||[]};deletePermission={allowed:Boolean(payload.permissions?.canDeleteMilestones),source:payload.permissions?.deletePermissionSource||''};PROJECT_MANAGEMENT_GROUP.name=payload.groupName||PROJECT_MANAGEMENT_GROUP.name;PROJECT_MANAGEMENT_GROUP.members=(payload.team||[]).map(person=>({id:String(person.id),displayName:person.displayName,email:person.email}));migrateData();if(state.projectId&&!data.projects.some(p=>p.id===state.projectId)){state.view='dashboard';state.projectId=null}if(state.projectId)loadPersistedDrafts(state.projectId);render();if(message)toast(message)}
-  async function runWrite(action,success){try{await action();closeModal();await refreshFromApi(success);return true}catch(error){toast(error.message||'The change could not be saved','warn');return false}}
+  let writeInProgress=false;
+  async function runWrite(action,success){if(writeInProgress){toast('A change is already saving. Please wait.','warn');return false}writeInProgress=true;try{await action();closeModal();await refreshFromApi(success);return true}catch(error){toast(error.message||'The change could not be saved','warn');return false}finally{writeInProgress=false}}
   const PROJECT_MANAGEMENT_GROUP={name:'Project Management @ PoINT Retail',members:[
     {id:'josh-stevens',displayName:'Josh Stevens'},
     {id:'siri-nallamothu',displayName:'Siri Nallamothu'}
@@ -127,7 +210,7 @@
   const diffDays=(a,b)=>{const x=parseDate(a),y=parseDate(b); return (!x||!y)?0:Math.round((y-x)/86400000)};
   const formatDate=(s,year=true)=>{const d=parseDate(s);return d?new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',...(year?{year:'numeric'}:{})}).format(d):'—'};
   const download=(name,text,type='text/plain')=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},250)};
-  const BUILD_VERSION='16.8.0';
+  const BUILD_VERSION='16.9.0';
   document.getElementById('appVersion').textContent=BUILD_VERSION;
   let data={version:16,templates:[],projects:[],milestones:[],history:[]};
   let deletePermission={allowed:false,source:''};
@@ -258,7 +341,7 @@
     el.querySelectorAll('[data-name-edit-id]').forEach(b=>b.onclick=()=>openMilestoneSetup(b.dataset.nameEditId));
     el.querySelectorAll('[data-setup-id]').forEach(b=>b.onclick=()=>openMilestoneSetup(b.dataset.setupId));
     el.querySelectorAll('[data-delete-id]').forEach(b=>b.onclick=()=>openDeleteMilestone(b.dataset.deleteId));
-    el.querySelectorAll('.milestone-done').forEach(c=>c.onchange=async e=>{const m=milestoneById(e.target.dataset.id);try{await apiRequest(`/api/milestones/${m.id}`,{method:'PATCH',body:JSON.stringify({complete:e.target.checked,etag:m.etag})});await refreshFromApi(`${m.name} marked ${e.target.checked?'complete':'incomplete'}`)}catch(error){e.target.checked=m.complete;toast(error.message,'warn')}});
+    el.querySelectorAll('.milestone-done').forEach(c=>c.onchange=async e=>{const box=e.target,m=milestoneById(box.dataset.id),requested=box.checked;if(!m)return;box.disabled=true;box.setAttribute('aria-busy','true');try{await apiRequest(`/api/milestones/${m.id}`,{method:'PATCH',body:JSON.stringify({complete:requested,etag:m.etag})});await refreshFromApi(`${m.name} marked ${requested?'complete':'incomplete'}`)}catch(error){box.checked=m.complete;toast(error.message,'warn')}finally{if(box.isConnected){box.disabled=false;box.removeAttribute('aria-busy')}}});
     document.getElementById('addMilestone')?.addEventListener('click',()=>openAddMilestone(p));
     document.getElementById('recalcAll')?.addEventListener('click',()=>{const before={...state.drafts};recalculateAll();const ids=changedDraftIds(before);render();persistPendingIds(ids,'Recalculated dates saved as pending drafts in SharePoint')});
     document.getElementById('discardDrafts')?.addEventListener('click',()=>{const ids=Object.keys(state.drafts);state.drafts={};render();persistPendingIds(ids,'Pending drafts discarded from SharePoint')});
@@ -426,8 +509,8 @@
   let signInBusy=false;
   function signedOutScreen(message='Sign in with your PoINT Microsoft 365 account to load the live SharePoint project schedule.'){document.getElementById('app').innerHTML=`<div class="card" style="max-width:640px;margin:48px auto"><div class="card-body" style="padding:42px"><div class="eyebrow">Microsoft 365</div><h1 style="margin:0 0 10px">Sign in to Project Manager</h1><p class="subtle" style="font-size:14px;line-height:1.6;margin-bottom:22px">${esc(message)}</p><button class="btn primary" id="beginSignIn">Sign in with Microsoft</button></div></div>`;document.getElementById('beginSignIn').onclick=beginSignIn}
   function initials(name=''){return name.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join('').toUpperCase()||'··'}
-  function updateAuthUi(){const account=window.PoINTGraphApi.getAccount(),button=document.getElementById('authButton'),avatar=document.getElementById('userAvatar'),label=document.getElementById('connectionLabel'),dot=document.getElementById('connectionDot');if(account){button.textContent='Sign out';button.title=account.username||'';avatar.textContent=initials(account.name||account.username);avatar.title=account.name||account.username||'Signed in';label.textContent='SharePoint connected · live data';dot.style.background='#6ee7a8'}else{button.textContent='Sign in with Microsoft';button.title='';avatar.textContent='··';avatar.title='Not signed in';label.textContent='Microsoft sign-in required';dot.style.background='#ffbc64'}}
-  async function beginSignIn(){if(signInBusy)return;signInBusy=true;const buttons=[document.getElementById('beginSignIn'),document.getElementById('authButton')].filter(Boolean);buttons.forEach(button=>{button.disabled=true;button.textContent='Signing in…'});try{const account=await window.PoINTGraphApi.signIn();if(!account)return;updateAuthUi();document.getElementById('app').innerHTML='<div class="empty"><strong>Connecting to SharePoint…</strong>Loading live projects and templates.</div>';await refreshFromApi()}catch(error){console.error('Project Manager sign-in failed',error);signedOutScreen(error?.message||'Microsoft sign-in did not complete.')}finally{signInBusy=false;const authButton=document.getElementById('authButton');if(authButton){authButton.disabled=false;updateAuthUi()}}}
+  function updateAuthUi(){const account=window.PoINTGraphApi.getAccount(),button=document.getElementById('authButton'),avatar=document.getElementById('userAvatar'),label=document.getElementById('connectionLabel'),dot=document.getElementById('connectionDot');if(account){button.textContent='Sign out';button.title=account.username||'';avatar.textContent=initials(account.name||account.username);avatar.title=account.name||account.username||'Signed in';label.textContent='Connected · sign-in remembered up to 24h';dot.style.background='#6ee7a8'}else{button.textContent='Sign in with Microsoft';button.title='';avatar.textContent='··';avatar.title='Not signed in';label.textContent='Microsoft sign-in required';dot.style.background='#ffbc64'}}
+  async function beginSignIn(){if(signInBusy)return;signInBusy=true;const buttons=[document.getElementById('beginSignIn'),document.getElementById('authButton')].filter(Boolean);buttons.forEach(button=>{button.disabled=true;button.textContent='Signing in…';button.classList.add('is-working');button.setAttribute('aria-busy','true')});try{const account=await window.PoINTGraphApi.signIn();if(!account)return;updateAuthUi();document.getElementById('app').innerHTML='<div class="empty"><strong>Connecting to SharePoint…</strong>Loading live projects and templates.</div>';await refreshFromApi()}catch(error){console.error('Project Manager sign-in failed',error);signedOutScreen(error?.message||'Microsoft sign-in did not complete.')}finally{signInBusy=false;const authButton=document.getElementById('authButton');if(authButton){authButton.disabled=false;authButton.classList.remove('is-working');authButton.removeAttribute('aria-busy');updateAuthUi()}}}
   document.getElementById('authButton').onclick=async()=>{if(signInBusy)return;if(window.PoINTGraphApi.isSignedIn())await window.PoINTGraphApi.signOut();else await beginSignIn()};
   async function startApp(){const authButton=document.getElementById('authButton');authButton.disabled=true;document.getElementById('app').innerHTML='<div class="empty"><strong>Starting Project Manager…</strong>Preparing Microsoft sign-in.</div>';try{await window.PoINTGraphApi.init();updateAuthUi();if(!window.PoINTGraphApi.isSignedIn()){signedOutScreen();return}document.getElementById('app').innerHTML='<div class="empty"><strong>Connecting to SharePoint…</strong>Loading live projects and templates.</div>';await refreshFromApi()}catch(error){console.error('Project Manager startup failed',error);updateAuthUi();const message=error?.message||'Could not connect to Microsoft 365.';document.getElementById('app').innerHTML=`<div class="empty"><strong>Could not connect</strong>${esc(message)}<div style="margin-top:18px"><button class="btn primary" id="retryConnection">Try again</button></div></div>`;document.getElementById('retryConnection').onclick=startApp}finally{authButton.disabled=false}}
   startApp();

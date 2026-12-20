@@ -172,7 +172,7 @@
           postLogoutRedirectUri: config.redirectUri,
           navigateToLoginRequestUrl: false
         },
-        cache: { cacheLocation: 'sessionStorage', storeAuthStateInCookie: false },
+        cache: { cacheLocation: 'localStorage', storeAuthStateInCookie: false },
         system: { allowNativeBroker: false }
       });
 
@@ -186,8 +186,8 @@
       return this.account;
     }
 
-    isSignedIn() { return Boolean(this.account); }
-    getAccount() { return this.account; }
+    isSignedIn() { return Boolean(this.account && this.msal?.getAllAccounts()?.length); }
+    getAccount() { return this.isSignedIn() ? this.account : null; }
     generateClientPassword() { return generateClientPassword(); }
 
     async signIn() {
@@ -221,7 +221,7 @@
 
     async accessToken() {
       await this.init();
-      if (!this.account) throw new GraphError('Sign in with your PoINT Microsoft 365 account.', 401);
+      if (!this.isSignedIn()) { this.account = null; throw new GraphError('Your 24-hour session has ended. Sign in with Microsoft to continue.', 401); }
       const request = { account: this.account, scopes: config.scopes };
       try {
         return (await this.msal.acquireTokenSilent(request)).accessToken;
