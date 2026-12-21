@@ -1,4 +1,4 @@
-/* PoINT Project Manager 17.0.0 · Concept 2 / Clean project workspace
+/* PoINT Project Manager 17.1.0 · Concept 2 / Milestone controls
    Presentation-only layer. No markup dependencies beyond existing class names.
    Deliberately loaded after the original CSS; no app logic is replaced. */
 
@@ -212,3 +212,31 @@ td.accepted-date-col strong { color: #205845; font-weight: 800; }
   .content { padding: 0; }
   .card, .client-sheet { box-shadow: none; }
 }
+/* 17.1 milestone controls: compact selection, completion and column menu. */
+.milestone-table th.select-column,
+.milestone-table td.select-column { width: 44px; min-width: 44px; text-align: center; padding-left: 11px; padding-right: 8px; }
+.milestone-table th.complete-column,
+.milestone-table td.complete-column { width: 70px; min-width: 70px; text-align: center; padding-left: 8px; padding-right: 8px; }
+.milestone-table .milestone-select,
+.milestone-table .milestone-select-all { width: 17px; height: 17px; accent-color: var(--color-primary); cursor: pointer; vertical-align: middle; }
+.milestone-table .milestone-select:focus-visible,
+.milestone-table .milestone-select-all:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.milestone-complete { display: inline-grid; place-items: center; padding: 0; width: 25px; height: 25px; border-radius: 50%; border: 2px solid #aebdc2; background: #fff; color: transparent; font-weight: 850; font-size: 16px; line-height: 1; vertical-align: middle; transition: border-color .13s, background-color .13s; }
+.milestone-complete:hover:not(:disabled) { background: #e7f5ed; border-color: var(--color-success); }
+.milestone-complete.is-complete { background: var(--color-success); border-color: var(--color-success); color: #fff; }
+.milestone-complete.is-complete:hover:not(:disabled) { background: #135c42; border-color: #135c42; }
+.milestone-complete:disabled { opacity: .6; cursor: not-allowed; }
+.selected-counter { display: inline-flex; align-items: center; padding: 6px 9px; background: #fff1ec; color: #ad4939; border: 1px solid #f8d7cd; border-radius: 6px; font-size: 11px; font-weight: 750; white-space: nowrap; }
+.column-settings { flex-wrap: wrap; gap: 8px; }
+.column-settings .column-picker { position: relative; margin-left: auto; }
+.column-settings .column-picker summary { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; padding: 7px 12px; min-height: 32px; border: 1px solid var(--color-stroke); background: #fff; border-radius: var(--radius-sm); font-weight: 750; color: #445266; list-style: none; user-select: none; }
+.column-settings .column-picker summary::-webkit-details-marker { display: none; }
+.column-settings .column-picker[open] summary { border-color: var(--color-primary); color: #a43729; }
+.column-settings .column-picker .column-list { position: absolute; z-index: 12; display: grid; gap: 3px; top: calc(100% + 6px); right: 0; width: max-content; max-width: min(330px, 80vw); min-width: 240px; padding: 8px; border: 1px solid var(--color-stroke); border-radius: var(--radius-md); background: #fff; box-shadow: var(--shadow-overlay); }
+.column-settings .column-picker .column-list label { display: flex; align-items: center; padding: 6px 8px; gap: 9px; font-weight: 600; white-space: normal; border-radius: 4px; }
+.column-settings .column-picker .column-list label:hover { background: #f7f8fa; }
+.column-settings .column-picker .column-list input { accent-color: var(--color-primary); flex-shrink: 0; }
+.column-settings .column-picker .column-list input:disabled { opacity: .48; }
+.delete-target-list { max-height: 200px; overflow: auto; border: 1px solid var(--color-stroke); background: #fafbfc; border-radius: 7px; margin: 13px 0; padding: 10px 12px 10px 32px; font-size: 12px; line-height: 1.7; }
+@media(max-width:760px) { .column-settings .column-picker { margin-left: 0; } .column-settings .column-picker .column-list { right: auto; left: 0; } }
+@media(prefers-reduced-motion:reduce) { .milestone-complete { transition: none; } }
