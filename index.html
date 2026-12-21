@@ -123,6 +123,7 @@
   @media(prefers-reduced-motion:reduce){.action-spinner,.btn.is-working::before,.activity-progress{animation:none!important}}
   @media print{.activity-track,.action-status{display:none!important}}
 </style>
+<link rel="stylesheet" href="point-design-system.css?v=17.0.0-concept2">
 </head>
 <body>
   <div class="shell">
@@ -135,7 +136,7 @@
         <button data-view="templates"><span class="ico">◫</span>Templates</button>
         <button data-view="schema"><span class="ico">⌘</span>SharePoint Setup</button>
       </nav>
-      <div class="sidebar-foot"><div class="app-version">Version <strong id="appVersion">16.9.0</strong></div><div class="mode-pill"><span class="dot" id="connectionDot"></span><span id="connectionLabel">Microsoft sign-in · SharePoint live data</span></div></div>
+      <div class="sidebar-foot"><div class="app-version">Version <strong id="appVersion">17.0.0</strong></div><div class="mode-pill"><span class="dot" id="connectionDot"></span><span id="connectionLabel">Microsoft sign-in · SharePoint live data</span></div></div>
     </aside>
     <main class="main">
       <header class="topbar">
@@ -143,14 +144,14 @@
         <div class="top-actions"><div class="action-status" id="actionStatus" role="status" aria-live="polite" aria-atomic="true" hidden><span class="action-spinner" aria-hidden="true"></span><span id="actionStatusText">Saving…</span></div><button class="btn small" id="exportBackup">Export backup</button><button class="btn small" id="importBackup">Import backup</button><input type="file" id="importFile" accept="application/json" hidden><button class="btn small" id="authButton">Sign in with Microsoft</button><div class="avatar" id="userAvatar" title="Not signed in">··</div></div>
       </header>
       <div class="content" id="app"></div>
-      <footer class="main-footer">PoINT Project Manager · Version <strong>16.9.0</strong></footer>
+      <footer class="main-footer">PoINT Project Manager · Version <strong>17.0.0</strong></footer>
     </main>
   </div>
   <div id="modalRoot"></div><div class="toast-wrap" id="toasts" role="status" aria-live="polite"></div><div class="activity-track" id="activityTrack" hidden><div class="activity-progress"></div></div>
-<script src="msal-browser.min.js?v=16.9.0-feedback-remembered-signin-r2"></script>
-<script src="config.js?v=16.9.0-feedback-remembered-signin-r2"></script>
-<script src="graph-data-service.js?v=16.9.0-feedback-remembered-signin-r2"></script>
-<script src="publish-client-update.js?v=16.9.0-feedback-remembered-signin-r2"></script>
+<script src="msal-browser.min.js?v=17.0.0-design-only"></script>
+<script src="config.js?v=17.0.0-design-only"></script>
+<script src="graph-data-service.js?v=17.0.0-design-only"></script>
+<script src="publish-client-update.js?v=17.0.0-design-only"></script>
 <script>
 (() => {
   'use strict';
@@ -210,7 +211,7 @@
   const diffDays=(a,b)=>{const x=parseDate(a),y=parseDate(b); return (!x||!y)?0:Math.round((y-x)/86400000)};
   const formatDate=(s,year=true)=>{const d=parseDate(s);return d?new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',...(year?{year:'numeric'}:{})}).format(d):'—'};
   const download=(name,text,type='text/plain')=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},250)};
-  const BUILD_VERSION='16.9.0';
+  const BUILD_VERSION='17.0.0';
   document.getElementById('appVersion').textContent=BUILD_VERSION;
   let data={version:16,templates:[],projects:[],milestones:[],history:[]};
   let deletePermission={allowed:false,source:''};
